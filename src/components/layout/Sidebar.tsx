@@ -1,4 +1,5 @@
 import React from 'react';
+declare const __BUILD_TIME__: string;
 import {
   LayoutDashboard, PoundSterling, ClipboardList, HardHat,
   CalendarDays, TrendingUp, AlertTriangle, MapPin, Users, ChevronRight,
@@ -90,7 +91,7 @@ export default function Sidebar() {
 
       {/* Active project status footer */}
       {activeProject && (
-        <div className="px-4 py-4 border-t border-slate-800">
+        <div className="px-4 pt-4 border-t border-slate-800">
           <p className="text-xs text-slate-500 truncate">{activeProject.address}</p>
           <div className="flex items-center gap-2 mt-1">
             <div className={`w-1.5 h-1.5 rounded-full ${STATUS_COLOURS[activeProject.status]}`} />
@@ -98,6 +99,12 @@ export default function Sidebar() {
           </div>
         </div>
       )}
+      {/* Build timestamp */}
+      <div className="px-4 py-3 border-t border-slate-800 mt-auto">
+        <p className="text-xs text-slate-600">
+          Built {new Date(__BUILD_TIME__).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+        </p>
+      </div>
     </aside>
   );
 }
