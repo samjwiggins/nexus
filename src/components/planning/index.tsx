@@ -6,7 +6,9 @@ import {
 import { useProjectStore, useActiveProject } from '../../store/projectStore';
 import { Card, CardHeader, CardBody, Badge, Table, Thead, Th, Td, Tr } from '../ui';
 import { formatDate, formatCurrency } from '../../utils/formatting';
-import { ConditionStatus, PlanningStage, S106Status, PlanningDocument, PlanningDocCategory } from '../../types';
+import { ConditionStatus, ConditionTrigger, PlanningCondition, PlanningStage, S106Status, PlanningDocument, PlanningDocCategory } from '../../types';
+import { extractConditionsFromPdf, ParsedCondition } from '../../utils/pdfExtract';
+import { Loader2 } from 'lucide-react';
 
 const STAGE_ORDER: PlanningStage[] = [
   'pre-application', 'submitted', 'validated', 'awaiting-decision',
@@ -79,6 +81,10 @@ export default function PlanningTracker() {
   const [docFilter, setDocFilter] = useState<PlanningDocCategory | 'all'>('all');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [extracting, setExtracting] = useState<string | null>(null); // doc id currently being extracted
+  const [extractPreview, setExtractPreview] = useState<{ docName: string } | null>(null);
+  const [importConditions, setImportConditions] = useState<ParsedCondition[]>([]);
+  const [importSelected, setImportSelected] = useState<Set<number>>(new Set());
 
   if (!project) return null;
   const p = project;
@@ -154,6 +160,47 @@ export default function PlanningTracker() {
     a.href = doc.data;
     a.download = doc.name;
     a.click();
+  }
+
+  async function handleExtractConditions(doc: PlanningDocument) {
+    setExtracting(doc.id);
+    try {
+      const parsed = await extractConditionsFromPdf(doc.data);
+      setImportConditions(parsed);
+      setImportSelected(new Set(parsed.map((_, i) => i)));
+      setExtractPreview({ docName: doc.name });
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setExtracting(null);
+    }
+  }
+
+  function handleImportConditions() {
+    const existingNums = new Set(planning.conditions.map(c => c.number));
+    const toAdd: PlanningCondition[] = importConditions
+      .filter((_, i) => importSelected.has(i))
+      .filter(parsed => !existingNums.has(parsed.number))
+      .map(parsed => ({
+        id: `cond-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        number: parsed.number,
+        description: parsed.description,
+        trigger: parsed.trigger,
+        status: 'open' as ConditionStatus,
+        notes: parsed.reason ? `Reason: ${parsed.reason}` : '',
+      }));
+    if (toAdd.length > 0) {
+      const merged = [...planning.conditions, ...toAdd].sort((a, b) => a.number - b.number);
+      updatePlanning({ conditions: merged });
+    }
+    setExtractPreview(null);
+    setImportConditions([]);
+    setImportSelected(new Set());
+    if (toAdd.length > 0) setTab('conditions');
+  }
+
+  function updateImportTrigger(idx: number, trigger: ConditionTrigger) {
+    setImportConditions(prev => prev.map((c, i) => i === idx ? { ...c, trigger } : c));
   }
 
   const currentStageIdx = STAGE_ORDER.indexOf(planning.currentStage);
@@ -531,6 +578,18 @@ export default function PlanningTracker() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-1 flex-shrink-0">
+                                {isPdf && (doc.category === 'decision-notice' || doc.category === 'permission') && (
+                                  <button
+                                    onClick={() => handleExtractConditions(doc)}
+                                    disabled={extracting === doc.id}
+                                    title="Extract planning conditions from this PDF"
+                                    className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200 transition-colors disabled:opacity-50 font-medium"
+                                  >
+                                    {extracting === doc.id
+                                      ? <><Loader2 size={12} className="animate-spin" /> Reading…</>
+                                      : <>&#43; Extract Conditions</>}
+                                  </button>
+                                )}
                                 <button onClick={() => openDoc(doc)} title="Preview" className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"><Eye size={15} /></button>
                                 <button onClick={() => downloadDoc(doc)} title="Download" className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"><Download size={15} /></button>
                                 <button onClick={() => { if (confirm('Delete this document?')) deleteDoc(doc.id); }} title="Delete" className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-red-500 transition-colors"><Trash2 size={15} /></button>
@@ -561,6 +620,93 @@ export default function PlanningTracker() {
                 })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ─── EXTRACT CONDITIONS MODAL ────────────────────────────────────────── */}
+      {extractPreview && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[85vh]">
+            {/* Header */}
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+              <div>
+                <h3 className="font-semibold text-slate-900">Import Planning Conditions</h3>
+                <p className="text-xs text-slate-500 mt-0.5">From: {extractPreview.docName}</p>
+              </div>
+              <button onClick={() => setExtractPreview(null)} className="text-slate-400 hover:text-slate-700 text-lg font-bold leading-none px-1">×</button>
+            </div>
+
+            {/* Condition list */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              <p className="text-xs text-slate-500 mb-3">
+                Found <strong>{importConditions.length}</strong> conditions. Select which to import.
+                Duplicate condition numbers will be skipped.
+              </p>
+              {importConditions.map((c, i) => {
+                const checked = importSelected.has(i);
+                return (
+                  <div key={i} className={`border rounded-lg p-3 transition-colors ${checked ? 'border-brand-300 bg-brand-50/40' : 'border-slate-200 bg-white opacity-60'}`}>
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          const next = new Set(importSelected);
+                          checked ? next.delete(i) : next.add(i);
+                          setImportSelected(next);
+                        }}
+                        className="mt-0.5 accent-brand-600 flex-shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="text-xs font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">#{c.number}</span>
+                          <select
+                            value={c.trigger}
+                            onChange={e => updateImportTrigger(i, e.target.value as ConditionTrigger)}
+                            className="text-xs border border-slate-200 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-brand-400"
+                          >
+                            <option value="pre-commencement">Pre-Commencement</option>
+                            <option value="pre-occupation">Pre-Occupation</option>
+                            <option value="ongoing">Ongoing</option>
+                            <option value="implementation">Implementation</option>
+                          </select>
+                        </div>
+                        <p className="text-sm text-slate-800 leading-snug">{c.description}</p>
+                        {c.reason && (
+                          <p className="text-xs text-slate-400 mt-1 italic leading-snug">Reason: {c.reason.slice(0, 120)}{c.reason.length > 120 ? '…' : ''}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
+              <button
+                onClick={() => {
+                  const allSelected = importSelected.size === importConditions.length;
+                  setImportSelected(allSelected ? new Set() : new Set(importConditions.map((_, i) => i)));
+                }}
+                className="text-xs text-slate-500 hover:text-slate-700 underline"
+              >
+                {importSelected.size === importConditions.length ? 'Deselect all' : 'Select all'}
+              </button>
+              <div className="flex gap-3">
+                <button onClick={() => setExtractPreview(null)} className="px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 transition-colors">
+                  Cancel
+                </button>
+                <button
+                  onClick={handleImportConditions}
+                  disabled={importSelected.size === 0}
+                  className="px-4 py-2 text-sm bg-brand-600 text-white rounded-lg font-medium hover:bg-brand-700 transition-colors disabled:opacity-40"
+                >
+                  Import {importSelected.size} Condition{importSelected.size !== 1 ? 's' : ''}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
