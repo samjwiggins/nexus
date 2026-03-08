@@ -2,7 +2,7 @@ import React from 'react';
 declare const __BUILD_TIME__: string;
 import {
   LayoutDashboard, PoundSterling, ClipboardList, HardHat,
-  CalendarDays, TrendingUp, AlertTriangle, MapPin, Users, ChevronRight,
+  CalendarDays, TrendingUp, AlertTriangle, MapPin, Users, ChevronRight, Home, ShieldCheck,
 } from 'lucide-react';
 import { useProjectStore, ActiveView } from '../../store/projectStore';
 import { useActiveProject } from '../../store/projectStore';
@@ -17,6 +17,8 @@ const NAV_ITEMS: { view: ActiveView; label: string; icon: React.ReactNode; }[] =
   { view: 'risks',       label: 'Risk Register',    icon: <AlertTriangle size={18} /> },
   { view: 'sites',       label: 'Site Comparison',  icon: <MapPin size={18} /> },
   { view: 'contractors', label: 'Contractors',      icon: <Users size={18} /> },
+  { view: 'sales',           label: 'Sales & Completions', icon: <Home size={18} /> },
+  { view: 'buildingcontrol', label: 'Building Control',    icon: <ShieldCheck size={18} /> },
 ];
 
 const STATUS_COLOURS: Record<string, string> = {

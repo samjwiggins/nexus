@@ -19,6 +19,8 @@ export interface Project {
   cashflow: CashflowData;
   risks: Risk[];
   contractors: Contractor[];
+  sales: SalesData;
+  buildingControl: BCData;
 }
 
 // ─── Appraisal ───────────────────────────────────────────────────────────────
@@ -273,6 +275,105 @@ export interface Contractor {
   phone: string; email: string; dayRate?: number; m2Rate?: number;
   publicLiabilityExpiry?: string; cscsCard: boolean;
   rating: 1 | 2 | 3 | 4 | 5; notes?: string; pastProjects?: string;
+}
+
+// ─── Sales & Completion ───────────────────────────────────────────────────────
+export type UnitSaleStatus = 'available' | 'reserved' | 'exchanged' | 'completed' | 'withdrawn';
+
+export interface SalesBuyer {
+  name: string;
+  email: string;
+  phone: string;
+  solicitorFirm: string;
+  solicitorName: string;
+  solicitorEmail: string;
+  solicitorPhone: string;
+}
+
+export interface SalesAgent {
+  firmName: string;
+  agentName: string;
+  email: string;
+  phone: string;
+  commissionPct: number;
+}
+
+export interface SalesUnit {
+  id: string;
+  plotRef: string;
+  type: UnitType;
+  beds: number;
+  floorAreaM2: number;
+  askingPrice: number;
+  agreedPrice: number | null;
+  status: UnitSaleStatus;
+  reservationDate?: string;
+  reservationFee?: number;
+  exchangeDate?: string;
+  targetCompletionDate?: string;
+  completionDate?: string;
+  moveInDate?: string;
+  buyer?: SalesBuyer;
+  agent?: SalesAgent;
+  notes?: string;
+}
+
+export interface SalesData {
+  units: SalesUnit[];
+}
+
+// ─── Building Control ─────────────────────────────────────────────────────────
+export type BCInspectionStatus = 'pending' | 'booked' | 'passed' | 'failed' | 'not-required';
+
+export interface BCCheckItem {
+  id: string;
+  label: string;
+  checked: boolean;
+}
+
+export interface BCInspection {
+  id: string;
+  stage: string;
+  description: string;
+  scheduledDate?: string;
+  visitDate?: string;
+  status: BCInspectionStatus;
+  inspectorNotes?: string;
+  preVisitChecks: BCCheckItem[];
+  postVisitChecks: BCCheckItem[];
+}
+
+export type BCCertType =
+  | 'building-regs-approval' | 'completion-certificate' | 'epc'
+  | 'air-test' | 'sap' | 'nhbc' | 'structural-warranty'
+  | 'commissioning' | 'other';
+
+export interface BCCertificate {
+  id: string;
+  name: string;
+  type: BCCertType;
+  issueDate?: string;
+  expiryDate?: string;
+  issuedBy?: string;
+  plotRef?: string;
+  data?: string;
+  mimeType?: string;
+  size?: number;
+  notes?: string;
+}
+
+export interface BCData {
+  labc: string;
+  approvedInspector: boolean;
+  inspectorName: string;
+  inspectorPhone: string;
+  inspectorEmail: string;
+  applicationRef: string;
+  applicationDate?: string;
+  approvalDate?: string;
+  inspections: BCInspection[];
+  certificates: BCCertificate[];
+  notes?: string;
 }
 
 // ─── Site Comparison ─────────────────────────────────────────────────────────

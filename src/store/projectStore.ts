@@ -12,7 +12,9 @@ export type ActiveView =
   | 'cashflow'
   | 'risks'
   | 'sites'
-  | 'contractors';
+  | 'contractors'
+  | 'sales'
+  | 'buildingcontrol';
 
 interface ProjectStore {
   projects: Project[];

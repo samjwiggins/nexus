@@ -10,6 +10,8 @@ import CashFlow from './components/cashflow';
 import RiskRegister from './components/risks';
 import SiteComparison from './components/sites';
 import ContractorDirectory from './components/contractors';
+import SalesTracker from './components/sales';
+import BuildingControl from './components/buildingcontrol';
 import { useProjectStore } from './store/projectStore';
 
 const VIEWS = {
@@ -22,6 +24,8 @@ const VIEWS = {
   risks:       RiskRegister,
   sites:       SiteComparison,
   contractors: ContractorDirectory,
+  sales:       SalesTracker,
+  buildingcontrol: BuildingControl,
 } as const;
 
 export default function App() {
