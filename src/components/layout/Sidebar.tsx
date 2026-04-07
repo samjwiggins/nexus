@@ -38,16 +38,8 @@ export default function Sidebar() {
   return (
     <aside className="w-60 flex-shrink-0 bg-slate-900 flex flex-col h-screen sticky top-0 overflow-y-auto">
       {/* Logo */}
-      <div className="px-5 py-5 border-b border-slate-800">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center flex-shrink-0">
-            <HardHat size={16} className="text-white" />
-          </div>
-          <div>
-            <p className="text-white font-bold text-sm leading-tight">PropDev</p>
-            <p className="text-slate-400 text-xs">Project Manager</p>
-          </div>
-        </div>
+      <div className="px-5 py-4 border-b border-slate-800">
+        <img src="/logo.svg" alt="Nexus" className="h-12 w-auto" />
       </div>
 
       {/* Project Selector */}
